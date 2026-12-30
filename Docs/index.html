@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>Control Mensual</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f3f5f8;--card:#fff;--ink:#172033;--muted:#718096;--line:#e7ebf1;--green:#138a58;--red:#d94b55;--navy:#101827;--blue:#4263eb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:var(--navy);color:white;padding:22px max(18px,calc((100% - 960px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{font-size:18px;font-weight:800;letter-spacing:.2px}.brand small{display:block;color:#aab4c5;font-size:11px;font-weight:500;margin-top:3px}
+main{max-width:960px;margin:24px auto;padding:0 16px 44px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.month{border:1px solid var(--line);background:white;border-radius:10px;padding:10px;color:var(--ink);font:inherit}
+.balance{background:linear-gradient(135deg,#142b3d,#1c5547);color:white;padding:24px;border-radius:18px;box-shadow:0 10px 26px #132c3d1c}
+.balance-label{font-size:12px;color:#c7d8d3;text-transform:uppercase;letter-spacing:1px}.balance-value{font-size:clamp(32px,7vw,46px);font-weight:800;margin:8px 0 12px;letter-spacing:-1.5px;overflow-wrap:anywhere}
+.balance-foot{display:flex;gap:20px;flex-wrap:wrap;color:#d5e4df;font-size:13px}.balance-foot b{color:white}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.action{border:0;border-radius:14px;padding:18px 14px;color:white;font:inherit;font-weight:750;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px}
+.income{background:var(--green)}.expense{background:var(--red)}button:active{transform:translateY(1px)}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 3px 12px #17203306}
+.card h2{font-size:15px;margin:0 0 16px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat{background:#f7f9fb;border-radius:12px;padding:13px}.stat span{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:18px;margin-top:6px;overflow-wrap:anywhere}
+.chart-wrap{height:245px;position:relative}.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.secondary{border:1px solid var(--line);background:white;color:var(--ink);border-radius:10px;padding:10px 13px;font:inherit;font-size:13px;font-weight:650;cursor:pointer}
+.secondary:hover{background:#f7f9fc}.danger-text{color:var(--red)}
+.history{margin-top:14px}.history-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.movement{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.movement-title{font-weight:650;font-size:14px}.movement-meta{font-size:11px;color:var(--muted);margin-top:4px}.movement-amount{font-weight:750;white-space:nowrap}.plus{color:var(--green)}.minus{color:var(--red)}
+.empty{color:var(--muted);font-size:13px;padding:18px 0;text-align:center}
+.overlay{position:fixed;inset:0;background:#10182799;display:none;align-items:center;justify-content:center;padding:16px;z-index:5}.overlay.show{display:flex}
+.modal{width:min(100%,440px);background:white;border-radius:18px;padding:22px;max-height:92vh;overflow:auto}.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.modal h2{font-size:19px;margin:0}
+.close{border:0;background:#f0f2f5;border-radius:50%;width:34px;height:34px;font-size:20px;cursor:pointer}
+label{display:block;font-size:13px;font-weight:650;margin:13px 0 6px}input,select{width:100%;padding:12px;border:1px solid #dce2e9;border-radius:10px;font:inherit;background:white;color:var(--ink)}
+.primary{width:100%;border:0;border-radius:11px;padding:13px;background:var(--navy);color:white;font:inherit;font-weight:750;margin-top:18px;cursor:pointer}
+.note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:12px}
+footer{text-align:center;color:var(--muted);font-size:11px;margin-top:22px}
+@media(max-width:700px){main{margin-top:16px}.grid{grid-template-columns:1fr}.chart-wrap{height:220px}.card{padding:16px}}
+@media(max-width:390px){.actions{grid-template-columns:1fr}.balance{padding:20px}}
+</style>
+</head>
+<body>
+<header><div class="brand">Control Mensual<small>Tu dinero, bajo control.</small></div><div style="font-size:12px;color:#c5cfdd">LOCAL · PRIVADO</div></header>
+<main>
+  <div class="topline">
+    <div><div style="font-weight:750">Resumen financiero</div><div style="font-size:12px;color:var(--muted);margin-top:3px">Consulta y controla tu presupuesto mensual.</div></div>
+    <input class="month" type="month" id="monthPicker" aria-label="Seleccionar mes">
+  </div>
+
+  <section class="balance">
+    <div class="balance-label">Saldo disponible actual</div>
+    <div class="balance-value" id="currentBalance">C$ 0.00</div>
+    <div class="balance-foot"><span>Saldo en córdobas: <b id="cordobaBalance">C$ 0.00</b></span><span>Saldo en dólares: <b id="dollarBalance">US$ 0.00</b></span></div>
+    <div class="balance-foot" style="margin-top:8px"><span>Equivalente total en C$: <b id="openingBalance">C$ 0.00</b></span><span id="periodLabel"></span></div>
+  </section>
+
+  <div class="actions">
+    <button class="action income" id="incomeBtn">＋ Registrar ingreso</button>
+    <button class="action expense" id="expenseBtn">－ Registrar gasto</button>
+  </div>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Comportamiento del dinero</h2>
+      <div class="chart-wrap"><canvas id="balanceChart"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Resumen del mes</h2>
+      <div class="stats">
+        <div class="stat"><span>Ingresos</span><strong class="plus" id="totalIncome">C$ 0.00</strong></div>
+        <div class="stat"><span>Gastos</span><strong class="minus" id="totalExpense">C$ 0.00</strong></div>
+        <div class="stat"><span>Movimientos</span><strong id="totalMovements">0</strong></div>
+        <div class="stat"><span>Saldo equivalente</span><strong id="initialStat">C$ 0.00</strong></div>
+      </div>
+      <button class="secondary" id="setOpeningBtn" style="width:100%">Configurar monto inicial</button>
+      <div class="tools">
+        <button class="secondary" id="pdfBtn">Descargar reporte PDF</button>
+        <button class="secondary" id="backupBtn">Exportar respaldo</button>
+        <button class="secondary" id="restoreBtn">Importar respaldo</button>
+        <input type="file" id="restoreFile" accept="application/json" hidden>
+      </div>
+    </div>
+  </section>
+
+  <section class="card history">
+    <div class="history-head"><h2 style="margin:0">Movimientos del mes</h2><span id="historyCount" style="font-size:12px;color:var(--muted)">0 registros</span></div>
+    <div id="movementList"><div class="empty">Todavía no hay movimientos en este mes.</div></div>
+  </section>
+  <footer>Los datos se guardan en este navegador y dispositivo. Exporta respaldos periódicamente.</footer>
+</main>
+
+<div class="overlay" id="transactionOverlay">
+  <form class="modal" id="transactionForm">
+    <div class="modal-head"><h2 id="transactionTitle">Registrar movimiento</h2><button type="button" class="close" data-close="transactionOverlay">×</button></div>
+    <input type="hidden" id="transactionType">
+    <label for="currency">Moneda del movimiento</label><select id="currency"><option value="NIO">Córdobas (C$)</option><option value="USD">Dólares (US$)</option></select>
+    <label for="amount">Monto</label><input id="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+    <label for="description">Descripción</label><input id="description" maxlength="100" placeholder="Ej. Compra de alimentos" required>
+    <label for="category">Categoría</label>
+    <select id="category" required>
+      <option value="">Selecciona una categoría</option>
+      <option>Alimentación</option><option>Transporte</option><option>Vivienda</option><option>Servicios básicos</option><option>Salud</option><option>Educación</option><option>Familia</option><option>Trabajo / Negocio</option><option>Entretenimiento</option><option>Salario</option><option>Ventas</option><option>Otros</option>
+    </select>
+    <button class="primary" type="submit">Guardar movimiento</button>
+    <div class="note">La fecha y hora se registran automáticamente al guardar.</div>
+  </form>
+</div>
+
+<div class="overlay" id="openingOverlay">
+  <form class="modal" id="openingForm">
+    <div class="modal-head"><h2>Monto inicial del mes</h2><button type="button" class="close" data-close="openingOverlay">×</button></div>
+    <label for="openingAmount">Saldo inicial en córdobas (C$)</label>
+    <input id="openingAmount" type="number" min="0" step="0.01" placeholder="Ej. 15000.00" required>
+    <label for="openingDollars">Saldo inicial en dólares (US$)</label>
+    <input id="openingDollars" type="number" min="0" step="0.01" placeholder="Ej. 100.00" required>
+    <label for="exchangeRate">Tasa de cambio (C$ por US$1)</label>
+    <input id="exchangeRate" type="number" min="0.0001" step="0.0001" placeholder="Ej. 36.80" required>
+    <button class="primary" type="submit">Guardar saldos y tasa</button>
+    <div class="note">Cada moneda conserva su propio saldo. La tasa se usa para mostrar el equivalente consolidado en córdobas y elaborar reportes.</div>
+  </form>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const DB_NAME = "ControlMensualDB", DB_VERSION = 1;
+  let db, chart;
+  const $ = id => document.getElementById(id);
+  const fmt = (n, currency) => (currency==="USD"?"US$ ":"C$ ") + Number(n || 0).toLocaleString("es-NI",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const money = n => fmt(n,"NIO");
+  const monthKey = () => $("monthPicker").value;
+  const monthName = key => {
+    if (!key) return "";
+    const [y,m] = key.split("-").map(Number);
+    return new Date(y,m-1,1).toLocaleDateString("es-NI",{month:"long",year:"numeric"});
+  };
+  const openDB = () => new Promise((resolve,reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains("transactions")) {
+        const s = d.createObjectStore("transactions",{keyPath:"id",autoIncrement:true});
+        s.createIndex("month","month",{unique:false});
+      }
+      if (!d.objectStoreNames.contains("budgets")) d.createObjectStore("budgets",{keyPath:"month"});
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const request = (store, mode, action) => new Promise((resolve,reject) => {
+    const tx = db.transaction(store,mode), req = action(tx.objectStore(store));
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const getMonthTransactions = key => request("transactions","readonly",s => s.index("month").getAll(key));
+  const getBudget = key => request("budgets","readonly",s => s.get(key));
+  const saveTransaction = data => request("transactions","readwrite",s => s.add(data));
+  const deleteTransaction = id => request("transactions","readwrite",s => s.delete(id));
+  const saveBudget = data => request("budgets","readwrite",s => s.put(data));
+
+  function show(id){$(id).classList.add("show")}
+  function hide(id){$(id).classList.remove("show")}
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click",()=>hide(b.dataset.close)));
+  document.querySelectorAll(".overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o)hide(o.id)}));
+
+  async function render(){
+    const key = monthKey();
+    const [items,budget] = await Promise.all([getMonthTransactions(key),getBudget(key)]);
+    items.sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
+    const initialNIO = budget ? Number(budget.amountNIO ?? budget.amount ?? 0) : 0;
+    const initialUSD = budget ? Number(budget.amountUSD ?? 0) : 0;
+    const rate = budget && Number(budget.exchangeRate)>0 ? Number(budget.exchangeRate) : 36.50;
+    const incomeNIO = items.filter(x=>x.type==="income" && (x.currency||"NIO")==="NIO").reduce((a,x)=>a+x.amount,0);
+    const expenseNIO = items.filter(x=>x.type==="expense" && (x.currency||"NIO")==="NIO").reduce((a,x)=>a+x.amount,0);
+    const incomeUSD = items.filter(x=>x.type==="income" && x.currency==="USD").reduce((a,x)=>a+x.amount,0);
+    const expenseUSD = items.filter(x=>x.type==="expense" && x.currency==="USD").reduce((a,x)=>a+x.amount,0);
+    const balanceNIO = initialNIO + incomeNIO - expenseNIO;
+    const balanceUSD = initialUSD + incomeUSD - expenseUSD;
+    const totalEquivalent = balanceNIO + balanceUSD * rate;
+    $("currentBalance").textContent = money(totalEquivalent);
+    $("currentBalance").style.color = totalEquivalent < 0 ? "#ffb5b5" : "white";
+    $("cordobaBalance").textContent = fmt(balanceNIO,"NIO");
+    $("dollarBalance").textContent = fmt(balanceUSD,"USD");
+    $("openingBalance").textContent = money(initialNIO + initialUSD * rate);
+    $("initialStat").textContent = money(totalEquivalent);
+    $("totalIncome").textContent = money(incomeNIO + incomeUSD * rate);
+    $("totalExpense").textContent = money(expenseNIO + expenseUSD * rate);
+    $("totalMovements").textContent = items.length;
+    $("historyCount").textContent = items.length + (items.length===1?" registro":" registros");
+    $("periodLabel").textContent = monthName(key) + " · Tasa: C$ " + rate.toFixed(4);
+    const list = $("movementList");
+    list.innerHTML = "";
+    if(!items.length) list.innerHTML='<div class="empty">Todavía no hay movimientos en este mes.</div>';
+    [...items].reverse().forEach(item=>{
+      const row=document.createElement("div"); row.className="movement";
+      const left=document.createElement("div");
+      const title=document.createElement("div"); title.className="movement-title"; title.textContent=item.description;
+      const meta=document.createElement("div"); meta.className="movement-meta";
+      meta.textContent=item.category+" · "+new Date(item.createdAt).toLocaleString("es-NI")+" · "+(item.currency==="USD"?"Dólares":"Córdobas");
+      left.append(title,meta);
+      const right=document.createElement("div"); right.style.textAlign="right";
+      const amount=document.createElement("div"); amount.className="movement-amount "+(item.type==="income"?"plus":"minus");
+      amount.textContent=(item.type==="income"?"+":"−")+fmt(item.amount,item.currency||"NIO");
+      const del=document.createElement("button"); del.className="secondary danger-text"; del.style.padding="5px 8px"; del.style.marginTop="5px"; del.textContent="Eliminar";
+      del.addEventListener("click",async()=>{if(confirm("¿Eliminar este movimiento? Esta acción no se puede deshacer.")){await deleteTransaction(item.id);render()}});
+      right.append(amount,del); row.append(left,right); list.append(row);
+    });
+    drawChart(initialNIO + initialUSD*rate,items,rate);
+  }
+  function drawChart(initial,items,rate){
+    const labels=["Inicio"], values=[initial]; let running=initial;
+    items.forEach(x=>{const converted=x.amount*((x.currency==="USD")?rate:1);running += x.type==="income"?converted:-converted;labels.push(new Date(x.createdAt).toLocaleTimeString("es-NI",{hour:"2-digit",minute:"2-digit"}));values.push(Number(running.toFixed(2)))});
+    if(chart) chart.destroy();
+    const ctx=$("balanceChart").getContext("2d");
+    if(typeof Chart==="undefined"){ctx.font="14px sans-serif";ctx.fillStyle="#718096";ctx.fillText("Conéctate a Internet para cargar Chart.js.",10,30);return}
+    chart=new Chart(ctx,{type:"line",data:{labels,datasets:[{label:"Saldo",data:values,borderColor:"#138a58",backgroundColor:"rgba(19,138,88,.12)",fill:true,tension:.3,pointRadius:items.length>30?0:3,pointBackgroundColor:"#138a58"}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>money(c.raw)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6}},y:{ticks:{callback:v=>"C$ "+Number(v).toLocaleString("es-NI")}}}}});
+  }
+
+  function openTransaction(type){
+    $("transactionType").value=type;
+    $("transactionTitle").textContent=type==="income"?"Registrar ingreso":"Registrar gasto";
+    $("amount").value="";$("description").value="";$("category").value="";
+    show("transactionOverlay");setTimeout(()=>$("amount").focus(),100);
+  }
+  $("incomeBtn").addEventListener("click",()=>openTransaction("income"));
+  $("expenseBtn").addEventListener("click",()=>openTransaction("expense"));
+  $("transactionForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const amount=Number($("amount").value);
+    if(!Number.isFinite(amount)||amount<=0){alert("Ingresa un monto válido.");return}
+    await saveTransaction({type:$("transactionType").value,amount,currency:$("currency").value,description:$("description").value.trim(),category:$("category").value,createdAt:new Date().toISOString(),month:monthKey()});
+    hide("transactionOverlay");await render();
+  });
+  $("setOpeningBtn").addEventListener("click",async()=>{
+    const budget=await getBudget(monthKey());$("openingAmount").value=budget?(budget.amountNIO ?? budget.amount ?? 0):"";$("openingDollars").value=budget?(budget.amountUSD ?? 0):"";$("exchangeRate").value=budget?(budget.exchangeRate || 36.50):36.50;show("openingOverlay");
+  });
+  $("openingForm").addEventListener("submit",async e=>{
+    e.preventDefault();const amount=Number($("openingAmount").value);
+    if(!Number.isFinite(amount)||amount<0){alert("Ingresa un monto válido.");return}
+    const amountUSD=Number($("openingDollars").value),exchangeRate=Number($("exchangeRate").value);
+    if(!Number.isFinite(amountUSD)||amountUSD<0||!Number.isFinite(exchangeRate)||exchangeRate<=0){alert("Revisa el saldo en dólares y la tasa de cambio.");return}
+    await saveBudget({month:monthKey(),amountNIO:amount,amountUSD,exchangeRate});hide("openingOverlay");await render();
+  });
+  $("monthPicker").addEventListener("change",render);
+
+  $("pdfBtn").addEventListener("click",async()=>{
+    if(!window.jspdf){alert("No se pudo cargar el generador PDF. Comprueba tu conexión a Internet e inténtalo de nuevo.");return}
+    const key=monthKey(),[items,budget]=await Promise.all([getMonthTransactions(key),getBudget(key)]);
+    items.sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
+    const initialNIO=budget?Number(budget.amountNIO ?? budget.amount ?? 0):0;
+    const initialUSD=budget?Number(budget.amountUSD ?? 0):0;
+    const rate=budget&&Number(budget.exchangeRate)>0?Number(budget.exchangeRate):36.50;
+    const incomeNIO=items.filter(x=>x.type==="income"&&(x.currency||"NIO")==="NIO").reduce((a,x)=>a+x.amount,0);
+    const expenseNIO=items.filter(x=>x.type==="expense"&&(x.currency||"NIO")==="NIO").reduce((a,x)=>a+x.amount,0);
+    const incomeUSD=items.filter(x=>x.type==="income"&&x.currency==="USD").reduce((a,x)=>a+x.amount,0);
+    const expenseUSD=items.filter(x=>x.type==="expense"&&x.currency==="USD").reduce((a,x)=>a+x.amount,0);
+    const finalNIO=initialNIO+incomeNIO-expenseNIO, finalUSD=initialUSD+incomeUSD-expenseUSD;
+    const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+    doc.setFont("helvetica","bold");doc.setFontSize(18);doc.text("REPORTE FINANCIERO MENSUAL",14,18);
+    doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Periodo: "+monthName(key),14,27);
+    doc.text("Generado: "+new Date().toLocaleString("es-NI"),14,34);
+    doc.setFont("helvetica","bold");doc.text("Resumen",14,46);
+    doc.setFont("helvetica","normal");
+    doc.text("Tasa aplicada: C$ "+rate.toFixed(4)+" por US$1",14,47);
+    doc.text("Saldo inicial: "+fmt(initialNIO,"NIO")+" | "+fmt(initialUSD,"USD"),14,55);
+    doc.text("Ingresos: "+fmt(incomeNIO,"NIO")+" | "+fmt(incomeUSD,"USD"),14,62);
+    doc.text("Gastos: "+fmt(expenseNIO,"NIO")+" | "+fmt(expenseUSD,"USD"),14,69);
+    doc.setFont("helvetica","bold");
+    doc.text("Saldo final: "+fmt(finalNIO,"NIO")+" | "+fmt(finalUSD,"USD"),14,76);
+    doc.text("Total equivalente: "+money(finalNIO+finalUSD*rate),14,83);
+    let y=94;
+    const expenseItems=items.filter(x=>x.type==="expense");
+    const categoryTotals={};
+    expenseItems.forEach(x=>{
+      const cat=x.category||"Sin categoría";
+      if(!categoryTotals[cat])categoryTotals[cat]={NIO:0,USD:0};
+      categoryTotals[cat][x.currency==="USD"?"USD":"NIO"]+=x.amount;
+    });
+    doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Gastos por categoría",14,y);y+=7;
+    doc.setFont("helvetica","normal");doc.setFontSize(9);
+    const categories=Object.entries(categoryTotals).sort((a,b)=>(b[1].NIO+b[1].USD*rate)-(a[1].NIO+a[1].USD*rate));
+    if(!categories.length){doc.text("No hay gastos registrados.",14,y);y+=7}
+    categories.forEach(([name,totals])=>{
+      if(y>270){doc.addPage();y=18}
+      doc.text(name,16,y);
+      doc.text(fmt(totals.NIO,"NIO")+"  |  "+fmt(totals.USD,"USD"),196,y,{align:"right"});
+      y+=6;
+    });
+    y+=5;
+    if(y>270){doc.addPage();y=18}
+    doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Detalle de movimientos",14,y);y+=7;
+    doc.setFontSize(8.5);doc.text("Fecha y hora",14,y);doc.text("Tipo",52,y);doc.text("Descripcion / categoria",72,y);doc.text("Monto",196,y,{align:"right"});
+    y+=5;doc.setLineWidth(.3);doc.line(14,y,196,y);y+=7;
+    doc.setFont("helvetica","normal");doc.setFontSize(8.5);
+    if(!items.length){doc.text("No hay movimientos registrados en este periodo.",14,y)}
+    for(const item of items){
+      if(y>275){doc.addPage();y=18}
+      const date=new Date(item.createdAt).toLocaleString("es-NI");
+      const desc=doc.splitTextToSize(item.description+" / "+item.category,90);
+      doc.text(date,14,y);doc.text(item.type==="income"?"Ingreso":"Gasto",52,y);
+      doc.text(desc,72,y);doc.text(fmt(item.amount,item.currency||"NIO"),196,y,{align:"right"});
+      y+=Math.max(7,desc.length*4.2);
+    }
+    doc.save("reporte-control-mensual-"+key+".pdf");
+  });
+
+  $("backupBtn").addEventListener("click",async()=>{
+    const [transactions,budgets]=await Promise.all([
+      request("transactions","readonly",s=>s.getAll()),
+      request("budgets","readonly",s=>s.getAll())
+    ]);
+    const blob=new Blob([JSON.stringify({app:"Control Mensual",version:1,exportedAt:new Date().toISOString(),transactions,budgets},null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="respaldo-control-mensual.json";a.click();URL.revokeObjectURL(url);
+  });
+  $("restoreBtn").addEventListener("click",()=>$("restoreFile").click());
+  $("restoreFile").addEventListener("change",async e=>{
+    const file=e.target.files[0];if(!file)return;
+    try{
+      const data=JSON.parse(await file.text());
+      if(data.app!=="Control Mensual"||!Array.isArray(data.transactions)||!Array.isArray(data.budgets))throw new Error("Formato inválido");
+      if(!confirm("La importación añadirá los registros del respaldo a los existentes. ¿Continuar?"))return;
+      const tx=db.transaction(["transactions","budgets"],"readwrite");
+      data.transactions.forEach(x=>{const copy={...x};delete copy.id;tx.objectStore("transactions").add(copy)});
+      data.budgets.forEach(x=>tx.objectStore("budgets").put(x));
+      tx.oncomplete=()=>{alert("Respaldo importado correctamente.");render()};
+      tx.onerror=()=>alert("No se pudo importar el respaldo.");
+    }catch(err){alert("No se pudo leer el respaldo. Comprueba que sea un archivo JSON válido de Control Mensual.")}
+    finally{e.target.value=""}
+  });
+
+  async function init(){
+    const now=new Date();$("monthPicker").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+    try{db=await openDB();await render()}
+    catch(err){console.error(err);alert("Tu navegador no permitió abrir la base de datos local. Prueba con Chrome o Edge y abre el archivo desde un servidor local.")};
+  }
+  init();
+})();
+</script>
+</body>
+</html>
